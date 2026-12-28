@@ -1,0 +1,18 @@
+{
+  "background_color": "#05070b",
+  "description": "Slim's custom phone UI. Calls and texts go out from his real number.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "name": "TACTICAL // COMMS \u2014 Slim Phone",
+  "scope": ".",
+  "short_name": "Slim Phone",
+  "start_url": ".",
+  "theme_color": "#07090e"
+}

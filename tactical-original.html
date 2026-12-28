@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TACTICAL // COMMS — Custom Phone UI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cyber: {
+              bg: '#07090e',
+              panel: 'rgba(15, 21, 33, 0.72)',
+              border: 'rgba(56, 189, 248, 0.18)',
+              accent: '#22d3ee',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Ambient cyber-tactical background grid */
+    body {
+      background-color: #05070b;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.08), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.06), transparent 45%),
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphic smartphone shell */
+    .phone-frame {
+      background: linear-gradient(145deg, rgba(22, 29, 44, 0.92), rgba(9, 13, 21, 0.96));
+      box-shadow:
+        0 30px 70px -15px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(148, 163, 184, 0.18),
+        0 0 40px rgba(34, 211, 238, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* Subtle tactile glass keypad buttons */
+    .dial-key {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .dial-key:hover {
+      background: rgba(34, 211, 238, 0.1);
+      border-color: rgba(34, 211, 238, 0.4);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
+    }
+    .dial-key:active {
+      transform: scale(0.93);
+      background: rgba(34, 211, 238, 0.22);
+    }
+
+    /* Custom sleek scrollbar for SMS thread */
+    .sms-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .sms-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .sms-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+
+    /* Pulse indicator for active call */
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+    }
+    .call-pulse {
+      animation: pulseRing 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased flex flex-col items-center justify-center p-4 sm:p-6">
+
+  <!-- Main Responsive Phone Frame -->
+  <div class="phone-frame w-full max-w-[390px] rounded-[2.75rem] p-3 relative flex flex-col">
+    <!-- Inner Screen Container -->
+    <div class="bg-[#090d16] rounded-[2.2rem] border border-slate-800/80 overflow-hidden flex flex-col min-h-[720px] max-h-[90vh] relative">
+
+      <!-- Dynamic Notch + Status Bar -->
+      <header class="px-6 pt-3 pb-2 flex items-center justify-between text-[11px] font-mono text-slate-300 select-none relative z-10">
+        <!-- Live Clock -->
+        <div id="status-clock" class="font-semibold tracking-wider text-slate-100">00:00</div>
+
+        <!-- Camera Pill Notch -->
+        <div class="absolute left-1/2 -translate-x-1/2 top-2 w-24 h-5 bg-black rounded-full border border-slate-800/90 flex items-center justify-end pr-2.5">
+          <div class="w-2 h-2 rounded-full bg-cyan-950 border border-cyan-500/40"></div>
+        </div>
+
+        <!-- Mode + Signal / Battery Icons -->
+        <div class="flex items-center gap-2">
+          <span id="status-mode-badge" class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold tracking-wider">DEMO</span>
+          <!-- Signal Bars -->
+          <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="2" y="14" width="3" height="7" rx="1"></rect>
+            <rect x="7" y="10" width="3" height="11" rx="1"></rect>
+            <rect x="12" y="6" width="3" height="15" rx="1"></rect>
+            <rect x="17" y="2" width="3" height="19" rx="1"></rect>
+          </svg>
+          <!-- Battery -->
+          <div class="flex items-center gap-0.5">
+            <div class="w-5 h-2.5 rounded-[3px] border border-slate-400 p-[1.5px] flex items-center">
+              <div class="h-full w-4/5 bg-emerald-400 rounded-[1px]"></div>
+            </div>
+            <div class="w-[2px] h-1 bg-slate-400 rounded-r-sm"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Inline Status / Toast Notification Banner -->
+      <div id="status-banner" class="hidden mx-4 mt-1 px-3 py-2 rounded-xl border text-xs font-medium flex items-start gap-2 transition-all duration-200" role="status" aria-live="polite">
+        <span id="status-banner-dot" class="mt-1 w-2 h-2 rounded-full shrink-0"></span>
+        <span id="status-banner-text" class="leading-snug flex-1"></span>
+        <button id="status-banner-close" type="button" class="text-slate-400 hover:text-white px-1 -mr-1" aria-label="Dismiss notification">&times;</button>
+      </div>
+
+      <!-- Main Screen View Area -->
+      <main class="flex-1 flex flex-col overflow-hidden relative">
+
+        <!-- ==================== TAB 1: DIALER ==================== -->
+        <section id="tab-dialer" class="flex-1 flex flex-col justify-between px-5 pt-3 pb-4">
+          <!-- Display Header -->
+          <div class="text-center mt-2">
+            <div class="text-[10px] font-mono uppercase tracking-[0.22em] text-cyan-400/80 mb-1">Voice Link Ready</div>
+            <div class="h-14 flex items-center justify-center relative px-8">
+              <input
+                id="dial-input"
+                type="tel"
+                inputmode="tel"
+                placeholder="+15551234567"
+                aria-label="Phone number to dial"
+                class="w-full bg-transparent text-center font-mono text-2xl sm:text-[26px] font-semibold tracking-wider text-white placeholder-slate-700 focus:outline-none"
+              />
+              <button
+                id="btn-backspace"
+                type="button"
+                title="Backspace"
+                aria-label="Backspace"
+                class="absolute right-0 p-2 text-slate-400 hover:text-cyan-300 active:scale-90 transition rounded-lg"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
+                </svg>
+              </button>
+            </div>
+            <!-- Active call mini status -->
+            <div id="call-status-pill" class="hidden inline-flex items-center gap-2 mt-1 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-[11px]">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="call-status-label">Connecting...</span>
+            </div>
+          </div>
+
+          <!-- DTMF Numeric Keypad -->
+          <div class="grid grid-cols-3 gap-3 my-4 max-w-[300px] w-full mx-auto">
+            <!-- Buttons generated cleanly with data-key and DTMF sublabels -->
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="1">
+              <span class="text-2xl font-semibold text-white leading-none">1</span>
+              <span class="text-[9px] font-mono text-slate-500 mt-1 tracking-widest">&nbsp;</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="2">
+              <span class="text-2xl font-semibold text-white leading-none">2</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">ABC</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="3">
+              <span class="text-2xl font-semibold text-white leading-none">3</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">DEF</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="4">
+              <span class="text-2xl font-semibold text-white leading-none">4</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">GHI</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="5">
+              <span class="text-2xl font-semibold text-white leading-none">5</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">JKL</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="6">
+              <span class="text-2xl font-semibold text-white leading-none">6</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">MNO</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="7">
+              <span class="text-2xl font-semibold text-white leading-none">7</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">PQRS</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="8">
+              <span class="text-2xl font-semibold text-white leading-none">8</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">TUV</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="9">
+              <span class="text-2xl font-semibold text-white leading-none">9</span>
+              <span class="text-[9px] font-mono text-cyan-400/70 mt-1 tracking-widest">WXYZ</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="*">
+              <span class="text-2xl font-semibold text-cyan-300 leading-none">*</span>
+              <span class="text-[9px] font-mono text-slate-500 mt-1 tracking-widest">TONE</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="0">
+              <span class="text-2xl font-semibold text-white leading-none">0</span>
+              <span class="text-[10px] font-mono text-cyan-400/80 mt-0.5">+</span>
+            </button>
+            <button type="button" class="dial-key h-16 rounded-2xl flex flex-col items-center justify-center" data-key="#">
+              <span class="text-2xl font-semibold text-cyan-300 leading-none">#</span>
+              <span class="text-[9px] font-mono text-slate-500 mt-1 tracking-widest">SEND</span>
+            </button>
+          </div>
+
+          <!-- Call Action Row -->
+          <div class="flex items-center justify-center gap-6 mb-1">
+            <!-- Quick + prefix button -->
+            <button
+              id="btn-plus"
+              type="button"
+              title="Insert +"
+              class="w-11 h-11 rounded-full bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-mono text-lg flex items-center justify-center transition active:scale-95"
+            >+</button>
+
+            <!-- Primary Call Button -->
+            <button
+              id="btn-call"
+              type="button"
+              aria-label="Place Voice Call"
+              class="w-[72px] h-[72px] rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 hover:from-emerald-300 hover:to-teal-500 text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/30 border border-emerald-300/40 transition active:scale-95"
+            >
+              <svg id="call-icon" class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+              </svg>
+            </button>
+
+            <!-- Clear number button -->
+            <button
+              id="btn-clear"
+              type="button"
+              title="Clear number"
+              class="w-11 h-11 rounded-full bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-300 font-mono text-[10px] font-semibold tracking-wider flex items-center justify-center transition active:scale-95"
+            >CLR</button>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: SMS ==================== -->
+        <section id="tab-sms" class="hidden flex-1 flex flex-col px-4 pt-2 pb-3 overflow-hidden">
+          <!-- Recipient Header -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl px-3 py-2.5 mb-3">
+            <label for="sms-to" class="block text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-400/80 mb-1">Recipient (E.164)</label>
+            <input
+              id="sms-to"
+              type="tel"
+              placeholder="+15551234567"
+              class="w-full bg-transparent text-sm font-mono text-white placeholder-slate-600 focus:outline-none"
+            />
+          </div>
+
+          <!-- Message Thread View -->
+          <div id="sms-thread" class="sms-scroll flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
+            <div class="flex justify-start">
+              <div class="max-w-[82%] bg-slate-800/80 border border-slate-700/70 text-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2 text-xs leading-relaxed">
+                <div>Secure relay initialized. Configure your backend URL in <span class="text-cyan-300 font-mono">Settings</span> or test with <span class="text-amber-300 font-mono">Demo Mode</span>.</div>
+                <div class="text-[9px] font-mono text-slate-500 mt-1">SYSTEM</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Message Composer -->
+          <form id="sms-form" class="mt-2 flex items-end gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2">
+            <textarea
+              id="sms-body"
+              rows="2"
+              placeholder="Type your SMS message..."
+              class="flex-1 bg-transparent text-sm text-white placeholder-slate-500 resize-none focus:outline-none px-2 py-1 max-h-24"
+            ></textarea>
+            <button
+              id="btn-send-sms"
+              type="submit"
+              aria-label="Send SMS"
+              class="h-10 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 hover:to-sky-400 text-slate-950 font-semibold text-xs tracking-wide flex items-center gap-1.5 transition active:scale-95 shrink-0"
+            >
+              <span>SEND</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </button>
+          </form>
+        </section>
+
+        <!-- ==================== TAB 3: SETTINGS ==================== -->
+        <section id="tab-settings" class="hidden flex-1 flex flex-col px-5 pt-3 pb-4 overflow-y-auto sms-scroll space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold text-white tracking-wide">Relay Configuration</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+              Never put Twilio credentials in front-end code. Point this UI at your own backend endpoint (e.g., Cloudflare Worker, Vercel, or local server).
+            </p>
+          </div>
+
+          <!-- Demo Mode Toggle Card -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold text-white flex items-center gap-1.5">
+                Demo Mode
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Simulate calls & SMS without a live server.</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="setting-demo-mode" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </label>
+          </div>
+
+          <!-- Backend API URL -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div>
+              <label for="setting-api-url" class="block text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-400 mb-1.5">Backend API Endpoint URL</label>
+              <input
+                id="setting-api-url"
+                type="url"
+                placeholder="https://your-worker.example.com"
+                class="w-full bg-slate-950/80 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none"
+              />
+              <p class="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                POST requests are sent to <code class="text-slate-300">/call</code> and <code class="text-slate-300">/sms</code> on this base URL.
+              </p>
+            </div>
+
+            <div>
+              <label for="setting-api-key" class="block text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-400 mb-1.5">Optional API Key / Secret Header</label>
+              <input
+                id="setting-api-key"
+                type="password"
+                placeholder="Sent as X-API-Key header"
+                class="w-full bg-slate-950/80 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none"
+              />
+              <p class="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                Stored locally in your browser's <code class="text-slate-300">localStorage</code> only.
+              </p>
+            </div>
+
+            <button
+              id="btn-save-settings"
+              type="button"
+              class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-semibold text-xs tracking-wide transition active:scale-[0.98]"
+            >
+              SAVE SETTINGS
+            </button>
+          </div>
+
+          <!-- Expected JSON Payload Reference -->
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3 text-[10px] font-mono text-slate-400 leading-relaxed">
+            <div class="text-slate-300 font-semibold mb-1">Backend Contract</div>
+            <div>POST /sms &rarr; { "to": "+1...", "body": "..." }</div>
+            <div>POST /call &rarr; { "to": "+1..." }</div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Bottom Glass Navigation Tab Bar -->
+      <nav class="bg-slate-950/90 border-t border-slate-800/80 px-4 py-2.5 grid grid-cols-3 gap-2" aria-label="Primary phone navigation">
+        <button type="button" data-tab="dialer" class="nav-tab flex flex-col items-center gap-1 py-1.5 rounded-xl text-cyan-400 bg-cyan-500/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+          </svg>
+          <span class="text-[10px] font-medium tracking-wide">Dialer</span>
+        </button>
+
+        <button type="button" data-tab="sms" class="nav-tab flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <span class="text-[10px] font-medium tracking-wide">SMS</span>
+        </button>
+
+        <button type="button" data-tab="settings" class="nav-tab flex flex-col items-center gap-1 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[10px] font-medium tracking-wide">Settings</span>
+        </button>
+      </nav>
+
+      <!-- Home Indicator Bar -->
+      <div class="bg-slate-950/90 pb-2 pt-0.5 flex justify-center">
+        <div class="w-28 h-1 rounded-full bg-slate-700/80"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & LOCALSTORAGE CONFIGURATION
+    //    No Twilio credentials are ever stored in this front-end file.
+    // =========================================================================
+    const STORAGE_KEYS = {
+      apiUrl: 'cyberphone_api_url',
+      apiKey: 'cyberphone_api_key',
+      demoMode: 'cyberphone_demo_mode',
+    };
+
+    const state = {
+      apiUrl: localStorage.getItem(STORAGE_KEYS.apiUrl) || '',
+      apiKey: localStorage.getItem(STORAGE_KEYS.apiKey) || '',
+      // Default to Demo Mode ON if no backend URL has been configured yet
+      demoMode: localStorage.getItem(STORAGE_KEYS.demoMode) !== null
+        ? localStorage.getItem(STORAGE_KEYS.demoMode) === 'true'
+        : true,
+      callInProgress: false,
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO API — DTMF TONE GENERATOR
+    //    Standard dual-tone multi-frequency pairs for authentic keypad beeps
+    // =========================================================================
+    let audioCtx = null;
+    const DTMF_FREQS = {
+      '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+      '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+      '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+      '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
+    };
+
+    function playDTMF(key) {
+      const pair = DTMF_FREQS[key];
+      if (!pair) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const duration = 0.11;
+
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.setValueAtTime(0.08, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        gainNode.connect(audioCtx.destination);
+
+        pair.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.connect(gainNode);
+          osc.start(now);
+          osc.stop(now + duration);
+        });
+      } catch (err) {
+        // Audio is purely optional; fail silently if blocked by browser policy
+      }
+    }
+
+    // =========================================================================
+    // 3. LIVE STATUS BAR CLOCK
+    // =========================================================================
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('status-clock').textContent = `${hh}:${mm}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // =========================================================================
+    // 4. INLINE STATUS NOTIFICATIONS (NO alert())
+    // =========================================================================
+    let bannerTimer = null;
+    const statusBanner = document.getElementById('status-banner');
+    const statusBannerText = document.getElementById('status-banner-text');
+    const statusBannerDot = document.getElementById('status-banner-dot');
+
+    function showNotice(message, type = 'info') {
+      const styles = {
+        info:    { box: 'bg-cyan-950/80 border-cyan-500/40 text-cyan-200', dot: 'bg-cyan-400' },
+        success: { box: 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200', dot: 'bg-emerald-400' },
+        warn:    { box: 'bg-amber-950/80 border-amber-500/40 text-amber-200', dot: 'bg-amber-400' },
+        error:   { box: 'bg-rose-950/80 border-rose-500/40 text-rose-200', dot: 'bg-rose-400' },
+      };
+      const chosen = styles[type] || styles.info;
+      statusBanner.className = `mx-4 mt-1 px-3 py-2 rounded-xl border text-xs font-medium flex items-start gap-2 transition-all duration-200 ${chosen.box}`;
+      statusBannerDot.className = `mt-1 w-2 h-2 rounded-full shrink-0 ${chosen.dot}`;
+      statusBannerText.textContent = message;
+
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => statusBanner.classList.add('hidden'), 5000);
+    }
+
+    document.getElementById('status-banner-close').addEventListener('click', () => {
+      statusBanner.classList.add('hidden');
+    });
+
+    function updateModeBadge() {
+      const badge = document.getElementById('status-mode-badge');
+      if (state.demoMode) {
+        badge.textContent = 'DEMO';
+        badge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold tracking-wider';
+      } else {
+        badge.textContent = 'LIVE';
+        badge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold tracking-wider';
+      }
+    }
+
+    // =========================================================================
+    // 5. TAB NAVIGATION
+    // =========================================================================
+    const navButtons = document.querySelectorAll('.nav-tab');
+    const tabs = {
+      dialer: document.getElementById('tab-dialer'),
+      sms: document.getElementById('tab-sms'),
+      settings: document.getElementById('tab-settings'),
+    };
+
+    navButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        Object.entries(tabs).forEach(([key, el]) => {
+          el.classList.toggle('hidden', key !== target);
+        });
+        navButtons.forEach((b) => {
+          const active = b.dataset.tab === target;
+          b.classList.toggle('text-cyan-400', active);
+          b.classList.toggle('bg-cyan-500/10', active);
+          b.classList.toggle('text-slate-400', !active);
+        });
+      });
+    });
+
+    // =========================================================================
+    // 6. BACKEND FETCH HELPER
+    // =========================================================================
+    async function postToBackend(path, payload) {
+      const base = state.apiUrl.trim().replace(/\/+$/, '');
+      if (!base) {
+        throw new Error('No backend API URL set. Open Settings or enable Demo Mode.');
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.apiKey.trim()) {
+        headers['X-API-Key'] = state.apiKey.trim();
+      }
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Backend error (${res.status}): ${errText || res.statusText}`);
+      }
+      return res.json().catch(() => ({ ok: true }));
+    }
+
+    // =========================================================================
+    // 7. DIALER LOGIC
+    // =========================================================================
+    const dialInput = document.getElementById('dial-input');
+    const smsToInput = document.getElementById('sms-to');
+    const callBtn = document.getElementById('btn-call');
+    const callPill = document.getElementById('call-status-pill');
+    const callLabel = document.getElementById('call-status-label');
+
+    document.querySelectorAll('.dial-key').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.key;
+        playDTMF(key);
+        dialInput.value += key;
+        smsToInput.value = dialInput.value;
+      });
+    });
+
+    document.getElementById('btn-plus').addEventListener('click', () => {
+      playDTMF('0');
+      dialInput.value += '+';
+    });
+
+    document.getElementById('btn-backspace').addEventListener('click', () => {
+      dialInput.value = dialInput.value.slice(0, -1);
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      dialInput.value = '';
+    });
+
+    callBtn.addEventListener('click', async () => {
+      const to = dialInput.value.trim();
+      if (!to) {
+        showNotice('Enter a phone number before calling.', 'warn');
+        return;
+      }
+
+      if (state.callInProgress) {
+        state.callInProgress = false;
+        callBtn.classList.remove('call-pulse');
+        callPill.classList.add('hidden');
+        showNotice('Call ended locally.', 'info');
+        return;
+      }
+
+      state.callInProgress = true;
+      callBtn.classList.add('call-pulse');
+      callPill.classList.remove('hidden');
+      callLabel.textContent = state.demoMode ? `DEMO Calling ${to}...` : `Calling ${to}...`;
+
+      if (state.demoMode) {
+        showNotice(`Demo Mode: simulated voice call to ${to}.`, 'warn');
+        setTimeout(() => {
+          state.callInProgress = false;
+          callBtn.classList.remove('call-pulse');
+          callPill.classList.add('hidden');
+        }, 3000);
+        return;
+      }
+
+      try {
+        await postToBackend('/call', { to });
+        showNotice(`Call request accepted for ${to}.`, 'success');
+      } catch (err) {
+        showNotice(err.message, 'error');
+        state.callInProgress = false;
+        callBtn.classList.remove('call-pulse');
+        callPill.classList.add('hidden');
+      }
+    });
+
+    // =========================================================================
+    // 8. SMS LOGIC
+    // =========================================================================
+    const smsForm = document.getElementById('sms-form');
+    const smsBody = document.getElementById('sms-body');
+    const smsThread = document.getElementById('sms-thread');
+
+    function appendMessage(text, meta, outgoing = true) {
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex ${outgoing ? 'justify-end' : 'justify-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = outgoing
+        ? 'max-w-[82%] bg-gradient-to-br from-cyan-500/25 to-sky-600/25 border border-cyan-400/40 text-cyan-50 rounded-2xl rounded-tr-sm px-3.5 py-2 text-xs leading-relaxed'
+        : 'max-w-[82%] bg-slate-800/80 border border-slate-700/70 text-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2 text-xs leading-relaxed';
+
+      const msgDiv = document.createElement('div');
+      msgDiv.textContent = text;
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'text-[9px] font-mono text-slate-400 mt-1 text-right';
+      metaDiv.textContent = meta;
+
+      bubble.appendChild(msgDiv);
+      bubble.appendChild(metaDiv);
+      wrapper.appendChild(bubble);
+      smsThread.appendChild(wrapper);
+      smsThread.scrollTop = smsThread.scrollHeight;
+    }
+
+    smsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const to = smsToInput.value.trim();
+      const body = smsBody.value.trim();
+
+      if (!to) {
+        showNotice('Enter a recipient phone number (E.164 format).', 'warn');
+        return;
+      }
+      if (!body) {
+        showNotice('Type a message before sending.', 'warn');
+        return;
+      }
+
+      const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (state.demoMode) {
+        appendMessage(body, `DEMO -> ${to} • ${timestamp}`, true);
+        smsBody.value = '';
+        showNotice('Demo Mode: SMS simulated locally (no network call).', 'warn');
+        return;
+      }
+
+      try {
+        await postToBackend('/sms', { to, body });
+        appendMessage(body, `SENT -> ${to} • ${timestamp}`, true);
+        smsBody.value = '';
+        showNotice(`SMS sent via backend to ${to}.`, 'success');
+      } catch (err) {
+        showNotice(err.message, 'error');
+      }
+    });
+
+    // =========================================================================
+    // 9. SETTINGS LOGIC
+    // =========================================================================
+    const apiUrlInput = document.getElementById('setting-api-url');
+    const apiKeyInput = document.getElementById('setting-api-key');
+    const demoToggle = document.getElementById('setting-demo-mode');
+
+    function syncSettingsUI() {
+      apiUrlInput.value = state.apiUrl;
+      apiKeyInput.value = state.apiKey;
+      demoToggle.checked = state.demoMode;
+      updateModeBadge();
+    }
+
+    document.getElementById('btn-save-settings').addEventListener('click', () => {
+      state.apiUrl = apiUrlInput.value.trim();
+      state.apiKey = apiKeyInput.value.trim();
+      state.demoMode = demoToggle.checked;
+
+      localStorage.setItem(STORAGE_KEYS.apiUrl, state.apiUrl);
+      localStorage.setItem(STORAGE_KEYS.apiKey, state.apiKey);
+      localStorage.setItem(STORAGE_KEYS.demoMode, String(state.demoMode));
+
+      updateModeBadge();
+      showNotice(
+        state.demoMode
+          ? 'Settings saved. Demo Mode is active.'
+          : 'Settings saved. Live backend mode enabled.',
+        state.demoMode ? 'warn' : 'success'
+      );
+    });
+
+    demoToggle.addEventListener('change', () => {
+      state.demoMode = demoToggle.checked;
+      localStorage.setItem(STORAGE_KEYS.demoMode, String(state.demoMode));
+      updateModeBadge();
+      showNotice(
+        state.demoMode ? 'Demo Mode enabled.' : 'Live Mode enabled — ensure your backend URL is set.',
+        state.demoMode ? 'warn' : 'info'
+      );
+    });
+
+    // Initialize UI on load
+    syncSettingsUI();
+  </script>
+</body>
+</html>

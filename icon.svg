@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#07090e"/>
+  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#22d3ee" stroke-opacity="0.35" stroke-width="6"/>
+  <g stroke="#22d3ee" stroke-opacity="0.14" stroke-width="2">
+    <path d="M128 24v464M256 24v464M384 24v464M24 128h464M24 256h464M24 384h464"/>
+  </g>
+  <path d="M176 128c-14 0-26 12-24 26 8 104 82 178 186 186 14 2 26-10 26-24v-44c0-12-8-22-20-25l-52-13c-10-3-21 1-27 9l-14 18c-34-18-62-46-80-80l18-14c8-6 12-17 9-27l-13-52c-3-12-13-20-25-20z"
+        fill="#10b981"/>
+  <circle cx="392" cy="120" r="34" fill="none" stroke="#f59e0b" stroke-width="12"/>
+  <circle cx="392" cy="120" r="10" fill="#f59e0b"/>
+  <text x="256" y="452" text-anchor="middle" font-family="monospace" font-size="34" letter-spacing="8" fill="#22d3ee">COMMS</text>
+</svg>
