@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slim Phone</title><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0f">
+<script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2/dist/twilio.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#0b0b0f;color:#f5f5f7}
+#phone{max-width:430px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,#14141c,#0b0b0f)}
+header{padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:20px} #status{font-size:12px;color:#9a9aa5}
+main{flex:1;overflow:auto;padding:10px 16px}
+.screen{display:none}.screen.on{display:block}
+#dialnum{font-size:34px;text-align:center;min-height:48px;letter-spacing:1px;word-break:break-all}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:300px;margin:14px auto}
+.key{height:72px;border-radius:50%;border:0;background:#23232e;color:#fff;font-size:28px;cursor:pointer}
+.key:active{background:#3a3a4a}.key small{display:block;font-size:10px;color:#9a9aa5;letter-spacing:2px}
+.row{display:flex;gap:12px;justify-content:center;align-items:center}
+.big{width:72px;height:72px;border-radius:50%;border:0;font-size:28px;cursor:pointer;color:#fff}
+.call{background:#30d158}.hang{background:#ff453a}.ghost{background:#23232e}
+nav{display:flex;border-top:1px solid #23232e;background:#101017;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:#9a9aa5;padding:12px 0 14px;font-size:12px;cursor:pointer}
+nav button.on{color:#30d158}nav span{display:block;font-size:20px}
+.item{display:flex;justify-content:space-between;gap:10px;padding:13px 4px;border-bottom:1px solid #1d1d27;cursor:pointer}
+.item small{color:#9a9aa5;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+input,textarea{width:100%;background:#1c1c26;border:1px solid #2c2c3a;color:#fff;border-radius:12px;padding:13px;font-size:16px;margin:6px 0}
+.btn{width:100%;padding:14px;border:0;border-radius:14px;background:#30d158;color:#04150a;font-weight:700;font-size:16px;cursor:pointer;margin:6px 0}
+.btn.alt{background:#23232e;color:#fff}
+.bubbles{display:flex;flex-direction:column;gap:6px;padding-bottom:10px}
+.b{max-width:78%;padding:10px 14px;border-radius:20px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.b.out{align-self:flex-end;background:#0a84ff;color:#fff;border-bottom-right-radius:6px}
+.b.in{align-self:flex-start;background:#2c2c3a;border-bottom-left-radius:6px}
+#composer{display:flex;gap:8px}#composer input{flex:1}#composer button{width:52px;border-radius:50%;border:0;background:#30d158;font-size:20px;cursor:pointer}
+#callui{text-align:center;padding-top:40px}#callui .who{font-size:32px}#timer{color:#9a9aa5;margin:8px}
+#incoming{position:fixed;inset:auto 12px 90px 12px;max-width:406px;margin:auto;background:#1c1c26;border:1px solid #30d158;border-radius:20px;padding:18px;display:none;z-index:9;text-align:center}
+#lock{text-align:center;padding-top:70px}#lock h1{font-size:42px;margin:0}
+.note{color:#9a9aa5;font-size:13px;line-height:1.5}
+</style></head><body><div id="phone">
+<header><b>📱 Slim Phone</b><div id="status">locked</div></header>
+<main>
+<section id="s-lock" class="screen on"><div id="lock"><h1>Slim Phone</h1>
+<p class="note">Enter your app PIN.<br>It keeps strangers from spending your Twilio credit.</p>
+<input id="pin" type="password" inputmode="numeric" placeholder="PIN" style="text-align:center;font-size:24px">
+<button class="btn" onclick="unlock()">Unlock</button><p id="lockmsg" class="note"></p></div></section>
+
+<section id="s-dial" class="screen"><div id="dialnum"></div><div class="pad" id="pad"></div>
+<div class="row"><button class="big ghost" onclick="backspace()">⌫</button>
+<button class="big call" onclick="startCall(dial)">📞</button>
+<button class="big ghost" onclick="openThread(dial)">💬</button></div>
+<p class="note" style="text-align:center">Trial account: only <b>verified</b> numbers can be called/texted.</p></section>
+
+<section id="s-recents" class="screen"><h2>Recents</h2><div id="recents"></div></section>
+
+<section id="s-contacts" class="screen"><h2>Contacts</h2><div id="contacts"></div>
+<input id="cname" placeholder="Name"><input id="cnum" placeholder="Phone number" inputmode="tel">
+<button class="btn alt" onclick="addContact()">Add contact</button></section>
+
+<section id="s-msgs" class="screen"><h2>Messages</h2><div id="threads"></div></section>
+
+<section id="s-thread" class="screen"><button class="btn alt" onclick="show('msgs')">← Messages</button>
+<h2 id="threadwho"></h2><div class="bubbles" id="bubbles"></div>
+<div id="composer"><input id="msgin" placeholder="Text message" onkeydown="if(event.key==='Enter')sendMsg()">
+<button onclick="sendMsg()">↑</button></div></section>
+
+<section id="s-call" class="screen"><div id="callui"><div class="who" id="callwho"></div>
+<div id="timer">connecting…</div><div class="row" style="margin-top:40px">
+<button class="big ghost" id="mutebtn" onclick="toggleMute()">🎙️</button>
+<button class="big hang" onclick="hangup()">📞</button></div>
+<p class="note">Speaker = your device volume buttons.</p></div></section>
+
+<section id="s-settings" class="screen"><h2>Settings</h2>
+<p class="note" id="setinfo">Checking server…</p>
+<button class="btn alt" onclick="initDevice(true)">Reconnect calling</button>
+<button class="btn alt" onclick="localStorage.removeItem('sp_pin');location.reload()">Lock app</button>
+<p class="note">⚠️ This phone cannot reliably call 911. Keep your real phone for emergencies.</p></section>
+</main>
+<div id="incoming"><div style="font-size:22px">📞 Incoming call</div><p id="incwho"></p>
+<div class="row"><button class="big hang" onclick="rejectCall()">✕</button>
+<button class="big call" onclick="answerCall()">📞</button></div></div>
+<nav id="tabs" style="display:none">
+<button data-s="recents" onclick="show('recents')"><span>🕘</span>Recents</button>
+<button data-s="contacts" onclick="show('contacts')"><span>👤</span>Contacts</button>
+<button data-s="dial" class="on" onclick="show('dial')"><span>⌨️</span>Keypad</button>
+<button data-s="msgs" onclick="show('msgs')"><span>💬</span>Messages</button>
+<button data-s="settings" onclick="show('settings')"><span>⚙️</span>Settings</button></nav>
+</div>
+<script>
+let PIN=localStorage.getItem('sp_pin')||'', dial='', device=null, activeCall=null, incoming=null, threadPeer='', messages=[], callStart=0, timerInt=null;
+const $=id=>document.getElementById(id);
+const api=(p,o={})=>fetch(p,{...o,headers:{'Content-Type':'application/json','x-app-pin':PIN,...(o.headers||{})}});
+function show(s){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));$('s-'+s).classList.add('on');
+document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+if(s==='msgs')loadMessages();if(s==='recents')loadRecents();if(s==='contacts')renderContacts();if(s==='settings')loadSettings();}
+async function unlock(){PIN=$('pin').value.trim();
+ const r=await api('/api/messages'); if(!r.ok){$('lockmsg').textContent='Wrong PIN or server not set up.';return;}
+ localStorage.setItem('sp_pin',PIN);$('tabs').style.display='flex';show('dial');initDevice();loadMessages();
+ setInterval(loadMessages,5000);}
+if(PIN){$('pin').value=PIN;unlock();}
+// keypad + DTMF
+const keys=[['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['*',''],['0','+'],['#','']];
+$('pad').innerHTML=keys.map(k=>`<button class="key" onclick="press('${k[0]}')">${k[0]}<small>${k[1]}</small></button>`).join('');
+let AC;function tone(f){try{AC=AC||new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();
+o.frequency.value=f;g.gain.value=.06;o.connect(g).connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.15);o.stop(AC.currentTime+.16);}catch{}}
+function press(k){dial+=k;$('dialnum').textContent=dial;tone(600+ '123456789*0#'.indexOf(k)*40);
+ if(activeCall)activeCall.sendDigits(k);}
+function backspace(){dial=dial.slice(0,-1);$('dialnum').textContent=dial;}
+// contacts (this device only)
+const contacts=()=>JSON.parse(localStorage.getItem('sp_contacts')||'[]');
+function addContact(){const c=contacts();c.push({name:$('cname').value,num:$('cnum').value});
+localStorage.setItem('sp_contacts',JSON.stringify(c));renderContacts();}
+function renderContacts(){$('contacts').innerHTML=contacts().map(c=>`<div class="item" onclick="dial='${c.num}';$('dialnum').textContent=dial;show('dial')">
+<div>${c.name}<small>${c.num}</small></div><div>📞</div></div>`).join('')||'<p class="note">No contacts yet.</p>';}
+const nameFor=n=>{const c=contacts().find(c=>c.num.replace(/\D/g,'').endsWith(String(n).replace(/\D/g,'').slice(-10)));return c?c.name:n;};
+// messages
+async function loadMessages(){const r=await api('/api/messages');if(!r.ok)return;messages=await r.json();renderThreads();
+ if(threadPeer)renderBubbles();}
+function renderThreads(){const by={};messages.forEach(m=>by[m.peer]=m);
+ $('threads').innerHTML=Object.values(by).sort((a,b)=>b.at-a.at).map(m=>
+ `<div class="item" onclick="openThread('${m.peer}')"><div>${nameFor(m.peer)}<small>${m.dir==='out'?'You: ':''}${m.body}</small></div><small>${new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</small></div>`).join('')
+ ||'<p class="note">No messages yet. Dial a number, tap 💬.</p>';}
+function openThread(n){if(!n)return alert('Enter a number first');threadPeer=n;$('threadwho').textContent=nameFor(n);show('thread');renderBubbles();}
+function renderBubbles(){$('bubbles').innerHTML=messages.filter(m=>m.peer===threadPeer||m.peer.endsWith(threadPeer.replace(/\D/g,'').slice(-10)))
+ .map(m=>`<div class="b ${m.dir}">${m.body.replace(/</g,'&lt;')}</div>`).join('');window.scrollTo(0,1e6);}
+async function sendMsg(){const body=$('msgin').value.trim();if(!body)return;$('msgin').value='';
+ const r=await api('/api/sms/send',{method:'POST',body:JSON.stringify({to:threadPeer,body})});
+ const d=await r.json();if(!r.ok)alert('Text failed: '+(d.error||r.status)+'\nTrial? The number must be verified in Twilio.');
+ loadMessages();}
+async function loadRecents(){const r=await api('/api/recents');const d=r.ok?await r.json():[];
+ $('recents').innerHTML=d.map(x=>`<div class="item" onclick="dial='${x.peer}';$('dialnum').textContent=dial;show('dial')">
+ <div>${nameFor(x.peer)}<small>${x.dir} · ${new Date(x.at).toLocaleString()}</small></div><div>📞</div></div>`).join('')||'<p class="note">No calls yet.</p>';}
+async function loadSettings(){const r=await fetch('/api/health');const d=await r.json();
+ $('setinfo').innerHTML=`Your Twilio number: <b>${d.number||'not set'}</b><br>Server configured: ${d.configured?'✅ yes':'❌ check .env'}<br>Calling: ${device&&device.state==='registered'?'✅ ready':'⏳ not registered'}`;}
+// calling (Twilio Voice JS SDK / WebRTC)
+async function initDevice(force){try{
+ const r=await api('/api/token',{method:'POST',body:'{}'});const d=await r.json();
+ if(!r.ok)throw new Error(d.error||'token failed');
+ device=new Twilio.Device(d.token,{codecPreferences:['opus','pcmu']});
+ device.on('registered',()=>{$('status').textContent='● ready '+(d.number||'');});
+ device.on('error',e=>{$('status').textContent='⚠️ '+e.message;});
+ device.on('incoming',call=>{incoming=call;$('incwho').textContent=nameFor(call.parameters.From||'Unknown');
+  $('incoming').style.display='block';tone(880);});
+ await device.register();
+}catch(e){$('status').textContent='⚠️ calling: '+e.message;if(force)alert(e.message);}}
+async function startCall(num){if(!num)return alert('Enter a number first');
+ if(!device)await initDevice();
+ try{activeCall=await device.connect({params:{To:num}});wireCall(num,'out');}
+ catch(e){alert('Call failed: '+e.message+'\nTrial? Verify the number in Twilio Console.');}}
+function wireCall(who,dir){$('callwho').textContent=nameFor(who);show('call');callStart=Date.now();
+ clearInterval(timerInt);timerInt=setInterval(()=>{const s=Math.floor((Date.now()-callStart)/1000);
+ $('timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
+ activeCall.on('disconnect',()=>endCall(who,dir));activeCall.on('cancel',()=>endCall(who,dir));}
+function endCall(who,dir){clearInterval(timerInt);
+ api('/api/recents',{method:'POST',body:JSON.stringify({peer:who,dir,secs:Math.floor((Date.now()-callStart)/1000)})});
+ activeCall=null;show('dial');}
+function hangup(){if(activeCall)activeCall.disconnect();}
+function toggleMute(){if(activeCall){activeCall.mute(!activeCall.isMuted());$('mutebtn').textContent=activeCall.isMuted()?'🔇':'🎙️';}}
+function answerCall(){$('incoming').style.display='none';activeCall=incoming;incoming=null;activeCall.accept();
+ wireCall(activeCall.parameters.From||'Unknown','in');}
+function rejectCall(){$('incoming').style.display='none';if(incoming)incoming.reject();incoming=null;}
+</script></body></html>
